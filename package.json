@@ -1,0 +1,17 @@
+{
+  "name": "delta-sim",
+  "version": "1.0.0",
+  "description": "Real-time terrain and water erosion sandbox in the browser: shallow water pipes, sediment transport and thermal erosion, with no dependencies.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "author": "chasebuilds",
+  "homepage": "https://chasebuilds.github.io/delta-sim/",
+  "repository": { "type": "git", "url": "https://github.com/chasebuilds/delta-sim.git" },
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test",
+    "bench": "node tools/bench.mjs",
+    "preview": "node tools/preview.mjs range 2024 1500 out 500"
+  }
+}

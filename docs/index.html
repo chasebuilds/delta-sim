@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Delta, an erosion sandbox</title>
+<meta name="description" content="Paint rain, raise mountains and watch rivers carve valleys and build deltas. A real-time shallow water and sediment erosion simulation in the browser, with no dependencies.">
+<meta name="theme-color" content="#e9ddcf">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Delta, an erosion sandbox">
+<meta property="og:description" content="Paint rain and watch rivers carve valleys and build deltas, live in your browser.">
+<meta property="og:url" content="https://chasebuilds.github.io/delta-sim/">
+<meta property="og:image" content="https://chasebuilds.github.io/delta-sim/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A volcanic island cut by rivers, with a live cross-section of its profile">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Delta, an erosion sandbox">
+<meta name="twitter:description" content="Paint rain and watch rivers carve valleys and build deltas, live in your browser.">
+<meta name="twitter:image" content="https://chasebuilds.github.io/delta-sim/og.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3 29 27H3z' fill='%23e2583a'/%3E%3Cpath d='M16 13c-2 5-6 7-9 14h18c-3-7-7-9-9-14z' fill='%232f6f86'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/app.css">
+<link rel="modulepreload" href="js/app.js">
+<link rel="modulepreload" href="js/sim.js">
+<link rel="modulepreload" href="js/terrain.js">
+<link rel="modulepreload" href="js/noise.js">
+<link rel="modulepreload" href="js/brush.js">
+<link rel="modulepreload" href="js/state.js">
+<link rel="modulepreload" href="js/gl.js">
+<link rel="modulepreload" href="js/shade.js">
+<link rel="modulepreload" href="js/render2d.js">
+</head>
+<body>
+<div class="backdrop" aria-hidden="true"><i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i><i class="contours"></i></div>
+
+<div class="app" id="app">
+  <aside class="panel glass" id="panel" aria-label="Controls">
+    <header class="brand">
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 29 27H3z" fill="var(--me)"/><path d="M16 13c-2 5-6 7-9 14h18c-3-7-7-9-9-14z" fill="var(--river)"/></svg>
+      <div>
+        <h1>Delta</h1>
+        <p class="tag">Erosion sandbox</p>
+      </div>
+      <button class="icon-btn panel-toggle" id="panelToggle" type="button" aria-expanded="true" aria-controls="panelBody" title="Collapse controls (C)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>
+        <span class="sr">Toggle controls</span>
+      </button>
+    </header>
+
+    <div class="transport" role="group" aria-label="Playback">
+      <button class="pill primary" id="playBtn" type="button" aria-pressed="true" title="Play or pause (Space)">
+        <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>
+        <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7z" fill="currentColor"/></svg>
+        <span id="playLabel">Pause</span>
+      </button>
+      <button class="pill" id="stepBtn" type="button" title="Advance one frame (N)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5l9 7-9 7zM18 5v14"/></svg>Step
+      </button>
+      <button class="icon-btn" id="shareBtn" type="button" title="Copy share link (L)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></svg><span class="sr">Copy share link</span></button>
+      <button class="icon-btn" id="snapBtn" type="button" title="Save PNG snapshot (S)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span class="sr">Save PNG snapshot</span></button>
+      <button class="icon-btn" id="helpBtn" type="button" title="Keyboard shortcuts (?)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/></svg><span class="sr">Keyboard shortcuts</span></button>
+    </div>
+
+    <div class="panel-body" id="panelBody">
+      <section aria-labelledby="toolsH">
+        <h2 id="toolsH">Brush</h2>
+        <div class="tools" role="radiogroup" aria-labelledby="toolsH" id="tools">
+          <button type="button" role="radio" data-tool="rain" aria-checked="true" title="Rain (1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14a4 4 0 0 1-.5-8A5.5 5.5 0 0 1 17 7a3.5 3.5 0 0 1 0 7z"/><path d="M8 17l-1 3M12 17l-1 3M16 17l-1 3"/></svg><span>Rain</span></button>
+          <button type="button" role="radio" data-tool="raise" aria-checked="false" title="Raise terrain (2)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19c3-6 6-9 9-9s6 3 9 9M12 3v5M9.5 5.5 12 3l2.5 2.5"/></svg><span>Raise</span></button>
+          <button type="button" role="radio" data-tool="lower" aria-checked="false" title="Lower terrain (3)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12c3 6 6 8 9 8s6-2 9-8M12 3v8M9.5 8.5 12 11l2.5-2.5"/></svg><span>Lower</span></button>
+          <button type="button" role="radio" data-tool="rock" aria-checked="false" title="Hard rock (4)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16l3-8 6-3 6 4 1 7-6 4H8z"/><path d="M7 8l4 4 2-7M11 12l-3 8M11 12l9 4"/></svg><span>Rock</span></button>
+          <button type="button" role="radio" data-tool="spring" aria-checked="false" title="Spring (5)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c3 4 5 6.5 5 9a5 5 0 0 1-10 0c0-2.5 2-5 5-9z"/><path d="M4 20c2-1 4 1 8 0s6-1 8 0"/></svg><span>Spring</span></button>
+          <button type="button" role="radio" data-tool="profile" aria-checked="false" title="Cross-section (6)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18l5-7 4 4 4-8 5 11"/><path d="M3 21h18"/></svg><span>Section</span></button>
+        </div>
+        <div class="hint-row">
+          <p class="hint" id="toolHint">Drag to pour rain. Invert, right-drag or Alt dries up.</p>
+          <button type="button" class="chip invert" id="invertBtn" aria-pressed="false" title="Invert the brush (I, or hold Alt)">Invert</button>
+        </div>
+        <div class="field">
+          <label for="brush">Brush size</label><output for="brush" id="brushOut" class="num">12</output>
+          <input type="range" id="brush" min="3" max="40" step="1" value="12">
+        </div>
+      </section>
+
+      <section aria-labelledby="simH">
+        <h2 id="simH">Weather and time</h2>
+        <div class="field">
+          <label for="speed">Speed</label><output for="speed" id="speedOut" class="num">4x</output>
+          <input type="range" id="speed" min="1" max="12" step="1" value="4">
+        </div>
+        <div class="field">
+          <label for="rain">Rain rate</label><output for="rain" id="rainOut" class="num">0.25</output>
+          <input type="range" id="rain" min="0" max="1" step="0.01" value="0.25">
+        </div>
+        <div class="field">
+          <label for="erosion">Erosion strength</label><output for="erosion" id="erosionOut" class="num">1.00</output>
+          <input type="range" id="erosion" min="0" max="3" step="0.05" value="1">
+        </div>
+        <div class="field">
+          <label for="sea">Sea level</label><output for="sea" id="seaOut" class="num">0.20</output>
+          <input type="range" id="sea" min="0" max="0.7" step="0.005" value="0.2">
+        </div>
+      </section>
+
+      <section aria-labelledby="terrH">
+        <h2 id="terrH">Terrain</h2>
+        <div class="chips" id="presets" role="group" aria-labelledby="terrH">
+          <button type="button" class="chip" data-preset="range" aria-pressed="false">Mountain range</button>
+          <button type="button" class="chip" data-preset="plateau" aria-pressed="false">Plateau</button>
+          <button type="button" class="chip" data-preset="volcano" aria-pressed="false">Volcanic island</button>
+          <button type="button" class="chip" data-preset="canyon" aria-pressed="false">Canyon country</button>
+          <button type="button" class="chip" data-preset="random" aria-pressed="false">Random</button>
+        </div>
+        <form class="seed-row" id="seedForm">
+          <label for="seed">Seed</label>
+          <input id="seed" class="num" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="10" value="2024">
+          <button class="icon-btn" type="button" id="diceBtn" title="Random seed (R)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r="1.2" fill="currentColor"/><circle cx="15" cy="15" r="1.2" fill="currentColor"/><circle cx="15" cy="9" r="1.2" fill="currentColor"/><circle cx="9" cy="15" r="1.2" fill="currentColor"/></svg><span class="sr">Random seed</span></button>
+          <button class="pill" type="submit">Build</button>
+        </form>
+        <div class="row-actions">
+          <button class="pill ghost" type="button" id="resetWaterBtn" title="Remove all water and sediment (W)">Drain water</button>
+          <button class="pill ghost" type="button" id="resetBtn" title="Rebuild the terrain from the seed (Backspace)">Reset terrain</button>
+        </div>
+      </section>
+    </div>
+  </aside>
+
+  <main class="stage" id="stage">
+    <div class="map" id="map">
+      <canvas id="terrain" role="img" aria-label="Simulated landscape. Use the brush tools to paint on it."></canvas>
+      <canvas id="overlay" aria-hidden="true"></canvas>
+      <p class="map-hint" id="mapHint" aria-hidden="true" hidden>Drag across the map to pour rain</p>
+      <div class="map-legend" aria-hidden="true"><span class="sw sea"></span>sea <span class="sw river"></span>river <span class="sw alluv"></span>new sediment <span class="sw rock"></span>hard rock</div>
+    </div>
+  </main>
+
+  <aside class="side" aria-label="Live statistics and cross-section">
+    <section class="stats glass" aria-labelledby="statsH">
+      <h2 id="statsH">Live</h2>
+      <dl>
+        <div><dt>Water on land</dt><dd class="num" id="stWater">0</dd></div>
+        <div><dt>Sediment moved</dt><dd class="num" id="stSed">0</dd></div>
+        <div><dt>In suspension</dt><dd class="num" id="stSusp">0</dd></div>
+        <div><dt>Sim time</dt><dd class="num" id="stTime">0</dd></div>
+        <div><dt>Frame</dt><dd class="num" id="stFrame">0 ms</dd></div>
+        <div><dt>Solver</dt><dd class="num" id="stSim">0 ms</dd></div>
+      </dl>
+      <p class="meta"><span id="stFps" class="num">0 fps</span> <span id="stGrid" class="num">256 x 256</span> <span id="stRenderer" class="badge">-</span></p>
+    </section>
+    <section class="profile glass" id="profileCard" aria-labelledby="profH">
+      <h2 id="profH">Cross-section</h2>
+      <svg id="profileSvg" viewBox="0 0 240 110" preserveAspectRatio="none" role="img" aria-label="Elevation profile along the drawn line"></svg>
+      <p class="hint" id="profileHint">Pick Section (6) and drag across the map.</p>
+    </section>
+  </aside>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<dialog class="glass help" id="help" aria-labelledby="helpH">
+  <h2 id="helpH">Keyboard shortcuts</h2>
+  <table>
+    <tbody>
+      <tr><td><kbd>Space</kbd></td><td>Play or pause</td></tr>
+      <tr><td><kbd>N</kbd></td><td>Step one frame</td></tr>
+      <tr><td><kbd>1</kbd> to <kbd>6</kbd></td><td>Rain, raise, lower, rock, spring, cross-section</td></tr>
+      <tr><td><kbd>[</kbd> <kbd>]</kbd></td><td>Brush size</td></tr>
+      <tr><td><kbd>-</kbd> <kbd>=</kbd></td><td>Speed</td></tr>
+      <tr><td><kbd>I</kbd>, <kbd>Alt</kbd> or right-drag</td><td>Inverse brush (dry, lower, soften, remove spring)</td></tr>
+      <tr><td><kbd>R</kbd></td><td>New random seed</td></tr>
+      <tr><td><kbd>W</kbd></td><td>Drain all water</td></tr>
+      <tr><td><kbd>Backspace</kbd></td><td>Reset terrain</td></tr>
+      <tr><td><kbd>S</kbd></td><td>Save PNG snapshot</td></tr>
+      <tr><td><kbd>L</kbd></td><td>Copy share link</td></tr>
+      <tr><td><kbd>C</kbd></td><td>Collapse or expand controls</td></tr>
+      <tr><td><kbd>?</kbd></td><td>This help</td></tr>
+    </tbody>
+  </table>
+  <form method="dialog"><button class="pill primary" type="submit">Close</button></form>
+</dialog>
+
+<noscript><p class="noscript">Delta needs JavaScript to run the simulation.</p></noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
