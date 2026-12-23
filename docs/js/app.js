@@ -531,6 +531,7 @@ function bindPointer(el) {
 }
 
 // ---------- keyboard ----------
+const HOLD_KEYS = new Set(['n', 'N', '.', '[', ']', '-', '_', '=', '+']);
 function onKey(e) {
   if (e.ctrlKey || e.metaKey) return;
   const tag = e.target?.tagName;
@@ -538,6 +539,8 @@ function onKey(e) {
   if (typing && e.key !== 'Escape') return;
   if ($('help').open && e.key !== '?') return;
   const k = e.key;
+  // Holding a toggle or one-shot key must not flicker or repeat it; stepping, brush and speed keys may repeat.
+  if (e.repeat && !HOLD_KEYS.has(k)) { if (k === ' ') e.preventDefault(); return; }
   let handled = true;
   if (k === ' ') {
     if (tag === 'BUTTON') return; // let Space activate the focused button
